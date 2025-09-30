@@ -1,0 +1,217 @@
+<html lang="en">
+<head>
+    <script src="https://unpkg.com/htmx.org@2.0.4" integrity="sha384-HGfztofotfshcF7+8n44JQL2oJmowVChPTg48S+jvZoztPfvwD79OC/LTtG6dMp+" crossorigin="anonymous"></script>
+    {#INCLUDE SESSION.JS JAVASCRIPT LIBRARY#}
+    <script src="{{ context.gateway_prefix }}/form/version/100/merchant/{{ context.merchant_id }}/session.js"></script>
+    {#APPLY CLICK-JACKING STYLING AND HIDE CONTENTS OF THE PAGE#}
+    <title>Hosted Session</title>
+    <style id="antiClickjack">body {
+        display: none !important;
+    }</style>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"
+          integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
+</head>
+
+<body>
+<div class="container">
+    <h1>Hosted Session</h1>
+    {#// CREATE THE HTML FOR THE PAYMENT PAGE#}
+    <h2>Session ID {{ context.session_id }}</h2>
+    <pre id="debugText"></pre>
+    <form>
+        <div class="row">
+            <div class="col">
+                <label for="card-number" class="form-label">Card Number</label>
+                <input type="text" id="card-number" class="form-control" title="card number"
+                       aria-label="enter your card number" value="" tabindex="1" readonly>
+                <div id="emailHelp" class="form-text">Super secure card entry.</div>
+            </div>
+        </div>
+        <div class="row">
+            <div class="col">
+                <label for="expiry-month" class="form-label">Expiry Month</label>
+                <select id="expiry-month" class="form-control input-md" tabindex="2" required="" readonly>
+                    <option value="">Select Month</option>
+                    <option value="01">January</option>
+                    <option value="02">February</option>
+                    <option value="03">March</option>
+                    <option value="04">April</option>
+                    <option value="05">May</option>
+                    <option value="06">June</option>
+                    <option value="07">July</option>
+                    <option value="08">August</option>
+                    <option value="09">September</option>
+                    <option value="10">October</option>
+                    <option value="11">November</option>
+                    <option value="12">December</option>
+                </select>
+            </div>
+            <div class="col">
+                <label for="expiry-year" class="form-label">Expiry Year</label>
+                <select id="expiry-year" class="form-control input-md" required="" tabindex="3" readonly>
+                    <option value="">Select Year</option>
+                    <option>25</option>
+                    <option>26</option>
+                    <option>27</option>
+                    <option>28</option>
+                    <option>29</option>
+                    <option>30</option>
+                    <option>31</option>
+                    <option>32</option>
+                    <option>33</option>
+                    <option>34</option>
+                    <option>35</option>
+                    <option>36</option>
+                    <option>37</option>
+                    <option>38</option>
+                    <option>39</option>
+                </select>
+            </div>
+        </div>
+        <div class="row">
+            <div class="col">
+                <label for="security-code" class="form-label">Security code</label>
+                <input type="text" id="security-code" class="form-control" title="Security Code"
+                       aria-label="three digit CCV security code" value="" tabindex="4" readonly>
+                <div class="form-text">Enter your 3/4 digit card security code</div>
+            </div>
+        </div>
+        <div class="row">
+            <div class="col">
+                <label for="cardholder-name" class="form-label">Cardholder name</label>
+                <input type="text" id="cardholder-name" class="form-control" title="cardholder name"
+                       aria-label="enter name on card" value="" tabindex="5" readonly>
+                <div class="form-text">Enter name as shown on card</div>
+            </div>
+        </div>
+        {% block action_buttons %}
+        <div id="actionButtons">
+            <div class="row mt-3">
+                <div class="col">
+                    <button id="updateSessionButton" type="button" class="btn btn-primary" onclick="updateSession('card');">
+                        Update session
+                    </button>
+                    <button id="verifyButton" type="button" class="btn btn-primary" hx-post="/cardVerify" hx-vals='{"sessionId": "{{ context.session_id }}"}' hx-target="#actionButtons">
+                        VERIFY
+                    </button>
+                    <button id="createTokenButton" type="button" class="btn btn-primary" hx-post="/cardCreateToken" hx-vals='{"sessionId": "{{ context.session_id }}"}' hx-target="#actionButtons">
+                        CREATE TOKEN
+                    </button>
+                    <button id="payButton" type="button" class="btn btn-primary" hx-post="/cardPay" hx-vals='{"tokenId": "{{ context.token_id }}", "agreementId": "{{ context.agreement_id }}"}' hx-target="#actionButtons">
+                        PAY
+                    </button>
+                </div>
+            </div>
+            {% if context.debug_output %}
+            <pre>{{ context.debug_output | tojson(indent=4) }}</pre>
+            {% endif %}
+        </div>
+        {% endblock action_buttons %}
+    </form>
+
+    {#// JAVASCRIPT FRAME-BREAKER CODE TO PROVIDE PROTECTION AGAINST IFRAME CLICK-JACKING#}
+    <script type="text/javascript">
+        if (self === top) {
+            var antiClickjack = document.getElementById("antiClickjack");
+            antiClickjack.parentNode.removeChild(antiClickjack);
+        } else {
+            top.location = self.location;
+        }
+
+        PaymentSession.configure({
+            session: "{{ context.session_id }}",
+            fields: {
+                // ATTACH HOSTED FIELDS TO YOUR PAYMENT PAGE FOR A CREDIT CARD
+                card: {
+                    number: "#card-number",
+                    securityCode: "#security-code",
+                    expiryMonth: "#expiry-month",
+                    expiryYear: "#expiry-year",
+                    nameOnCard: "#cardholder-name"
+                }
+            },
+            //SPECIFY YOUR MITIGATION OPTION HERE
+            frameEmbeddingMitigation: ["javascript"],
+            callbacks: {
+                initialized: function (response) {
+                    // HANDLE INITIALIZATION RESPONSE
+                },
+                formSessionUpdate: function (response) {
+                    let debugText = "";
+                    // HANDLE RESPONSE FOR UPDATE SESSION
+                    if (response.status) {
+                        if ("ok" === response.status) {
+                            debugText += "Session updated with data: " + response.session.id + '\n';
+                            //check if the security code was provided by the user
+                            if (response.sourceOfFunds) {
+                                debugText += JSON.stringify(response.sourceOfFunds, null, 2) + '\n';
+                                console.log(response.sourceOfFunds);
+                            }
+                            if (response.sourceOfFunds.provided.card.securityCode) {
+                                console.log("Security code was provided.");
+                                debugText += "Security code was provided." + '\n';
+                            }
+                            //check if the user entered a Mastercard credit card
+                            if (response.sourceOfFunds.provided.card.scheme === 'MASTERCARD') {
+                                console.log("The user entered a Mastercard credit card.")
+                                debugText += "The user entered a Mastercard credit card." + '\n';
+                            }
+                        } else if ("fields_in_error" === response.status) {
+                            console.log("Session update failed with field errors.");
+                            if (response.errors.cardNumber) {
+                                console.log("Card number invalid or missing.");
+                                debugText += "Card number invalid or missing." + '\n';
+                            }
+                            if (response.errors.expiryYear) {
+                                console.log("Expiry year invalid or missing.");
+                                debugText += "Expiry year invalid or missing." + '\n';
+                            }
+                            if (response.errors.expiryMonth) {
+                                console.log("Expiry month invalid or missing.");
+                                debugText += "Expiry month invalid or missing." + '\n';
+                            }
+                            if (response.errors.securityCode) {
+                                console.log("Security code invalid.");
+                                debugText += "Security code invalid." + '\n';
+                            }
+                        } else if ("request_timeout" === response.status) {
+                            console.log("Session update failed with request timeout: " + response.errors.message);
+                            debugText += "Session update failed with request timeout: " + response.errors.message + '\n';
+                        } else if ("system_error" === response.status) {
+                            console.log("Session update failed with system error: " + response.errors.message);
+                            debugText += "Session update failed with system error: " + response.errors.message + '\n';
+                        }
+                    } else {
+                        console.log("Session update failed: " + response);
+                        debugText += "Session update failed: " + response + '\n';
+                    }
+                    {#document.getElementById("debugText").innerText = JSON.stringify(debugText, null, 2);#}
+                    document.getElementById("debugText").innerText = debugText;
+                }
+            },
+            interaction: {
+                displayControl: {
+                    formatCard: "EMBOSSED",
+                    invalidFieldCharacters: "REJECT"
+                }
+            }
+        });
+
+        PaymentSession.setFocusStyle(["card.number", "card.securityCode"], {
+            borderColor: 'red',
+            borderWidth: '3px'
+        });
+
+        function updateSession() {
+            {#// UPDATE THE SESSION WITH THE INPUT FROM HOSTED FIELDS#}
+            PaymentSession.updateSessionFromForm('card');
+        }
+
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
+            integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz"
+            crossorigin="anonymous"></script>
+
+</div>
+</body>
+</html>
